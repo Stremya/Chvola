@@ -3,7 +3,8 @@ import logging
 import math
 import os
 
-DB_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "salon.db")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DB_NAME = os.path.join(BASE_DIR, "salon.db")
 logger = logging.getLogger(__name__)
 
 async def init_db():
@@ -71,11 +72,17 @@ async def add_services():
             await db.commit()
             logger.info("Таблица услуг успешно заполнена!")
 
-# заполнение данные для таблицы пользователей 
+# заполнение данных для таблицы пользователей 
 async def save_user(user_id: int, name: str, phone: str):
     async with aiosqlite.connect(DB_NAME) as db:
         await db.execute(
-            "INSERT INTO users (user_id, name, phone) VALUES (?, ?, ?)",
+            """
+            INSERT INTO users (user_id, name, phone)
+            VALUES (?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                name = excluded.name,
+                phone = excluded.phone
+            """,
             (user_id, name, phone)
         )       
         await db.commit()
@@ -105,6 +112,8 @@ async def get_occupied_slots(date: str) -> list:
         ) as cursor:
             rows = await cursor.fetchall()
             return rows
+
+# ---- ПАГИНАЦИЯ -----------------------------
 
 # выводит пользователей страницами для пагинации
 async def get_users_pagination(page: int, limit: int = 5):
@@ -148,6 +157,8 @@ async def get_total_pages_services(limit: int = 5):
             total_pages = row[0] if row else 0
             return math.ceil(total_pages/limit)
 
+# --------------------------------------
+
 # функция добавления услуг в базу
 async def insert_service(name: str, price: int, duration: int):
     async with aiosqlite.connect(DB_NAME) as db:
@@ -161,10 +172,27 @@ async def delete_service(service_id: int):
     async with aiosqlite.connect(DB_NAME) as db:
         await db.execute("DELETE FROM services WHERE id = ?", [service_id])
         await db.commit()
-        logger.info("Администратор удалил услугу id - %d", service_id)
+        logger.info("Администратор удалил услугу (id - %d)", service_id)
 
 async def get_all_users():
     async with aiosqlite.connect(DB_NAME) as db:
         async with db.execute("SELECT user_id FROM users") as cursor:
             rows = await cursor.fetchall()
             return [row[0] for row in rows]
+
+async def get_user_appointments(user_id: int):
+    async with aiosqlite.connect(DB_NAME) as db:
+        async with db.execute("""
+            SELECT a.id, s.name, a.date, a.time
+            FROM appointments a
+            JOIN services s ON a.service_id = s.id
+            WHERE a.status = 'занято' AND a.user_id = ?""",
+            (user_id,)
+        ) as cursor:
+            return await cursor.fetchall()
+
+async def delete_appointment(appointment_id: int):
+    async with aiosqlite.connect(DB_NAME) as db:
+        await db.execute("DELETE FROM appointments WHERE id = ?", (appointment_id,))
+        await db.commit()
+        logger.info("Пользователь отменил запись (id - %d)", appointment_id)

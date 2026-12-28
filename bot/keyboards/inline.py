@@ -4,8 +4,7 @@ from datetime import datetime, timedelta
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-
-DB_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "salon.db")
+from database import DB_NAME
 
 # фабрика услуг
 class ServicesClick(CallbackData, prefix="srvc"):
@@ -24,10 +23,15 @@ class TimeClick(CallbackData, prefix="time"):
     s_id: int
     date_str: str
 
+# фабрика отмены услуги
+class CancelAppointmentClick(CallbackData, prefix="cnclaptmt"):
+    id: int
+
 # клавиатура которая прикрепляется к команде start 
 def start_keyboard() -> InlineKeyboardMarkup:
     buttons = [
         [InlineKeyboardButton(text="🗓️ Записаться в парикмахерскую", callback_data="services")],
+        [InlineKeyboardButton(text="❌ Отменить запись", callback_data="cancel_appointment")],
         [InlineKeyboardButton(text="💬 Поддержка", url="https://t.me/lxst3d")]
     ]
     return InlineKeyboardMarkup(inline_keyboard=buttons)
@@ -154,4 +158,27 @@ def time_keyboard(occupied_slots: list, service_id: int, date: str, duration: in
         )
 
     builder.adjust(3)
+    return builder.as_markup()
+
+# Клавиатура после успешной записи
+def back_to_home_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="🏠 Главная", callback_data="home")
+    return builder.as_markup()
+
+def cancel_appointments_keyboard(appointments: list) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    
+    for appointment in appointments:
+        appointment_id = appointment[0]      # id записи 
+        service_name = appointment[1]    # название услуги
+        appointment_date = appointment[2] # дата записи
+        appointment_time = appointment[3] # время записи
+        
+        builder.button(
+            text=f"❌ {service_name}: {appointment_date} в {appointment_time}",
+            callback_data=CancelAppointmentClick(id=appointment_id).pack()
+        )
+    builder.button(text="🏠 Главная", callback_data="home")
+    builder.adjust(1)
     return builder.as_markup()

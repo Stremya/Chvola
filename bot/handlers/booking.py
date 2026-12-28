@@ -3,12 +3,23 @@ import logging
 
 from aiogram import Router, F, html
 from aiogram.types import CallbackQuery, Message
-from keyboards.inline import services_keyboard, ServicesClick, DateClick, date_keyboard, TimeClick, time_keyboard
+from keyboards.inline import (
+    start_keyboard, 
+    services_keyboard,
+    ServicesClick,
+    DateClick,
+    date_keyboard,
+    TimeClick,
+    time_keyboard,
+    back_to_home_keyboard,
+    cancel_appointments_keyboard,
+    CancelAppointmentClick
+)
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 
 from states.booking_states import Booking
-from database import get_occupied_slots, save_user, add_appointment
+from database import get_occupied_slots, save_user, add_appointment, delete_appointment, get_user_appointments
 
 router = Router()
 
@@ -132,13 +143,68 @@ async def booking_waiting_phone(message: Message, state: FSMContext):
     safe_name = html.quote(data['waiting_for_name'])
     safe_phone = html.quote(data['waiting_for_phone'])
 
+    keyboard = back_to_home_keyboard()
     try:
         await message.answer(f"<b>Готово! Вы записаны!</b>\n"
                              f"👤 Имя: {safe_name}\n"
                              f"📞 Телефон: {safe_phone}\n"
                              f"📅 Дата: {data['date']}\n"
-                             f"⏰ Время: {data['time']}")
+                             f"⏰ Время: {data['time']}",
+                             reply_markup=keyboard)
     except TelegramBadRequest:
         pass
 
     await state.clear()
+
+# Обработчик нажатия на кнопку "Главная"
+@router.callback_query(F.data == "home")
+async def back_to_home(callback: CallbackQuery):
+    await callback.answer()
+    keyboard = start_keyboard()
+    await callback.message.edit_text(
+        text="Вы вернулись на главную",
+        reply_markup=keyboard
+    )
+
+# --------- отмена услуги -------------------
+
+@router.callback_query(F.data == "cancel_appointment")
+async def button_cancel_appointment(callback: CallbackQuery):
+    appointments = await get_user_appointments(callback.from_user.id)
+
+    if not appointments:
+        try:
+            await callback.message.edit_text(
+                text="У вас пока нет активных записей.",
+                reply_markup=back_to_home_keyboard()
+            )
+        except TelegramBadRequest:
+            pass
+        return
+
+    await callback.answer()
+    keyboard = cancel_appointments_keyboard(appointments)
+    try:
+        await callback.message.edit_text(
+            "Выберите запись, которую хотите отменить: ",
+            reply_markup=keyboard
+        )
+    except TelegramBadRequest:
+        pass
+
+# отмена услуги
+@router.callback_query(CancelAppointmentClick.filter())
+async def cancel_appointment(callback: CallbackQuery, callback_data: CancelAppointmentClick):
+    await callback.answer()
+
+    appointment_id = callback_data.id
+
+    await delete_appointment(appointment_id)
+    keyboard = start_keyboard()
+    try:
+        await callback.message.edit_text(
+            text=f"✅ Запись №{appointment_id} успешно отменена.",
+            reply_markup=keyboard
+        )
+    except TelegramBadRequest:
+        pass

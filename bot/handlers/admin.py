@@ -24,7 +24,7 @@ router = Router()
 @router.message(StateFilter("*"), Command("admin"))
 async def cmd_setting_srvc(message: Message):
     if message.from_user.id != admin_id:
-        return await message.answer("У вас нет прав администратора", show_alert=True)
+        return await message.answer("У вас нет прав администратора")
 
     keyboard = await admin_keyboard()
 
@@ -60,7 +60,9 @@ async def setting_services_menu(callback: CallbackQuery, callback_data: AdminCli
     elif chosen_setting == "broadcast":
         try:
             await state.set_state(Broadcast.text)
-            await callback.answer(f"Введите текст для рассылки пользователям:")
+            await callback.message.edit_text(
+                f"Введите текст для рассылки пользователям:"
+            )
         except TelegramBadRequest:
             pass
 
@@ -137,11 +139,16 @@ async def leave_settings(callback: CallbackQuery):
 
 @router.message(Broadcast.text)
 async def waiting_for_broadcast_text(message: Message, state: FSMContext):
-    await state.update_data(text=message.text)
+    # если админ отправил стикер или фото
+    if not message.text:
+        return await message.answer("Пожалуйста, отправьте именно текстовое сообщение.")
+    
+    await state.update_data(text=message.html_text)
     await state.set_state(Broadcast.confrimation)
-    keyboard = await broadcast_keyboard()
+
+    keyboard = broadcast_keyboard()
     await message.answer(
-        f"Вот так выглядит сообщение для рассылки: {message.html_text}\n\nПодтверждаете рассылку?",
+        f"Вот так выглядит сообщение для рассылки:\n\n{message.html_text}\n\nПодтверждаете рассылку?",
         reply_markup=keyboard
     )
 
@@ -165,7 +172,6 @@ async def waiting_for_broadcast_confrimation(
     elif admin_choice == "confrim_broadcast":
         data = await state.get_data()
         broadcast_text = data['text']
-        safe_broadcast_text = html.quote(broadcast_text)
 
         await state.clear()
         users = await get_all_users()
@@ -177,7 +183,7 @@ async def waiting_for_broadcast_confrimation(
 
         for user_id in users:
             try:
-                await bot.send_message(chat_id=user_id, text=safe_broadcast_text)
+                await bot.send_message(chat_id=user_id, text=broadcast_text)
                 success_count += 1
                 await asyncio.sleep(0.05) # чтобы тг не блокирвоал бота из за спама
 
