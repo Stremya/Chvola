@@ -2,9 +2,8 @@ import aiosqlite
 import logging
 import math
 import os
+from config import DB_NAME
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DB_NAME = os.path.join(BASE_DIR, "salon.db")
 logger = logging.getLogger(__name__)
 
 async def init_db():
@@ -196,3 +195,10 @@ async def delete_appointment(appointment_id: int):
         await db.execute("DELETE FROM appointments WHERE id = ?", (appointment_id,))
         await db.commit()
         logger.info("Пользователь отменил запись (id - %d)", appointment_id)
+
+# Достаем название из бд по id
+async def get_service_name(service_id: int):
+    async with aiosqlite.connect(DB_NAME) as db:
+        async with db.execute("SELECT name FROM services WHERE id = ?", (service_id,)) as cursor:
+            row = await cursor.fetchone()
+            return row[0] if row else "Услуга"

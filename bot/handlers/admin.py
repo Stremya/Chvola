@@ -193,7 +193,7 @@ async def waiting_for_broadcast_confrimation(
             except TelegramRetryAfter as e:
                 # превышен лимит запросов
                 await asyncio.sleep(e.retry_after)
-                await bot.send_message(chat_id=user_id, text=safe_broadcast_text)
+                await bot.send_message(chat_id=user_id, text=broadcast_text)
                 success_count += 1
             except Exception as e:
                 logging.error("Ошибка при отправке пользователю %d: %s", user_id, e)

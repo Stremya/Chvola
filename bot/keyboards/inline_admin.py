@@ -5,7 +5,7 @@ from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from database import DB_NAME
+from config import DB_NAME
 
 # фабрика для настройки услуг
 class AdminClick(CallbackData, prefix="settsrvc"):

@@ -19,7 +19,14 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 
 from states.booking_states import Booking
-from database import get_occupied_slots, save_user, add_appointment, delete_appointment, get_user_appointments
+from database import (
+    get_occupied_slots,
+    save_user,
+    add_appointment,
+    delete_appointment,
+    get_user_appointments,
+    get_service_name
+)
 
 router = Router()
 
@@ -40,12 +47,7 @@ async def choice_service(callback: CallbackQuery, callback_data: ServicesClick):
 
     chosen_id = callback_data.id
     chosen_duration = callback_data.duration
-
-    # Достаем название из бд по id
-    async with aiosqlite.connect("salon.db") as db:
-        async with db.execute("SELECT name FROM services WHERE id = ?", [chosen_id]) as cursor:
-            row = await cursor.fetchone()
-            chosen_name = row[0] if row else "Услуга"
+    chosen_name = await get_service_name(chosen_id)
 
     keyboard = date_keyboard(service_id=chosen_id, duration=chosen_duration)
 
